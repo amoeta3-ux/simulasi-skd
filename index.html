@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi CAT SKD CPNS</title>
+<style>
+  :root { --primary: #1e40af; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { background: var(--primary); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+  header h1 { font-size: 16px; margin: 0; }
+  .timer { background: #dc2626; padding: 6px 12px; border-radius: 6px; font-weight: bold; font-size: 15px; }
+  .container { max-width: 720px; margin: 16px auto; padding: 0 14px; }
+  .card { background: var(--card); border-radius: 12px; padding: 18px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
+  .btn { background: var(--primary); color: #fff; border: none; padding: 12px 16px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; width: 100%; margin-top: 8px; }
+  .btn-outline { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
+  .btn-success { background: #16a34a; }
+  .badge { display: inline-block; background: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: bold; margin-bottom: 10px; }
+  .soal-text { font-size: 15px; line-height: 1.6; margin-bottom: 16px; white-space: pre-line; }
+  .opsi-item { display: block; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 12px; margin-bottom: 10px; cursor: pointer; font-size: 14px; line-height: 1.4; }
+  .opsi-item.selected { border-color: var(--primary); background: #eff6ff; font-weight: 600; }
+  .nav-buttons { display: flex; gap: 10px; margin-top: 16px; }
+  .nav-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; margin-top: 12px; }
+  .num-box { padding: 8px 0; text-align: center; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; background: #e2e8f0; color: #475569; }
+  .num-box.answered { background: #16a34a; color: #fff; }
+  .num-box.active { outline: 2.5px solid #1e40af; }
+  .pembahasan-box { background: #f8fafc; border-left: 4px solid #16a34a; padding: 12px; margin-top: 10px; font-size: 13.5px; border-radius: 4px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CAT SKD CPNS</h1>
+  <div id="timerDisplay" class="timer hidden">100:00</div>
+</header>
+
+<div class="container">
+  <div id="homeScreen" class="card">
+    <h2 style="margin-top:0;">Simulasi CAT Mandiri</h2>
+    <p id="statusInfo" style="color:#475569; font-size:14px;">Memuat bank soal dari Google Sheets...</p>
+    <div id="menuButtons" class="hidden">
+      <button class="btn" onclick="mulaiUjian('SEMUA', 15)">⚡ Latihan Cepat (Acak Max 15 Soal)</button>
+      <button class="btn btn-outline" onclick="mulaiUjian('TWK', 30)">🇮🇩 Fokus TWK</button>
+      <button class="btn btn-outline" onclick="mulaiUjian('TIU', 35)">🧠 Fokus TIU</button>
+      <button class="btn btn-outline" onclick="mulaiUjian('TKP', 45)">🤝 Fokus TKP</button>
+      <button class="btn btn-success" onclick="mulaiUjian('FULL', 110)">🏆 Simulasi Penuh (110 Soal - 100 Menit)</button>
+    </div>
+  </div>
+
+  <div id="examScreen" class="hidden">
+    <div class="card">
+      <span id="kategoriBadge" class="badge">TWK</span>
+      <span id="nomorInfo" style="float:right; font-size:13px; color:#64748b; font-weight:bold;">Soal 1 / 10</span>
+      <div id="pertanyaanText" class="soal-text"></div>
+      <div id="opsiContainer"></div>
+      <div class="nav-buttons">
+        <button class="btn btn-outline" onclick="gantiSoal(-1)">⬅ Sebelumnya</button>
+        <button class="btn" onclick="gantiSoal(1)">Selanjutnya ➡</button>
+      </div>
+      <button class="btn btn-success" style="margin-top:14px;" onclick="konfirmasiSelesai()">✅ Selesai & Lihat Nilai</button>
+    </div>
+    <div class="card">
+      <strong style="font-size:14px;">Navigasi Nomor Soal:</strong>
+      <div id="navGrid" class="nav-grid"></div>
+    </div>
+  </div>
+
+  <div id="resultScreen" class="hidden">
+    <div class="card">
+      <h2 style="margin-top:0;">Hasil Simulasi SKD</h2>
+      <div id="skorSummary" style="font-size:15px; line-height:1.8;"></div>
+      <button class="btn" onclick="location.reload()">🔄 Kembali ke Menu Utama</button>
+    </div>
+    <div id="reviewContainer"></div>
+  </div>
+</div>
+
+<script>
+  const API_URL = "https://script.google.com/macros/s/AKfycbzMnTNDMDP8UbnXStPvuwHqykuqn7PKi0q9Di-ksqiEscdGZd46SwiYkypIRbofILE1/exec";
+
+  let bankSoal = [], soalAktif = [], jawabanUser = {}, indexSekarang = 0, timerInterval, sisaDetik = 0;
+
+  window.onload = async () => {
+    try {
+      const res = await fetch(API_URL);
+      bankSoal = await res.json();
+      if (!bankSoal.length) {
+        document.getElementById("statusInfo").innerText = "Bank soal kosong. Jalankan generator di Google Sheets dulu.";
+      } else {
+        document.getElementById("statusInfo").innerHTML = `Tersedia <b>${bankSoal.length} soal</b> (TWK: ${hitungKat('TWK')}, TIU: ${hitungKat('TIU')}, TKP: ${hitungKat('TKP')}).`;
+        document.getElementById("menuButtons").classList.remove("hidden");
+      }
+    } catch (e) {
+      document.getElementById("statusInfo").innerText = "Gagal memuat soal. Pastikan URL /exec benar & akses 'Siapa saja'.";
+    }
+  };
+
+  function hitungKat(k) { return bankSoal.filter(s => s.kategori === k).length; }
+  function acak(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+  function mulaiUjian(mode, batas) {
+    let kandidat = [], menit = 100;
+    if (mode === 'SEMUA') { kandidat = acak(bankSoal).slice(0, batas); menit = Math.max(10, kandidat.length); }
+    else if (mode === 'FULL') {
+      kandidat = [...acak(bankSoal.filter(s => s.kategori === 'TWK')).slice(0, 30), ...acak(bankSoal.filter(s => s.kategori === 'TIU')).slice(0, 35), ...acak(bankSoal.filter(s => s.kategori === 'TKP')).slice(0, 45)];
+    } else {
+      kandidat = acak(bankSoal.filter(s => s.kategori === mode)).slice(0, batas);
+      menit = Math.max(10, kandidat.length);
+    }
+    if (!kandidat.length) return alert("Belum ada soal di kategori ini!");
+    soalAktif = kandidat; jawabanUser = {}; indexSekarang = 0; sisaDetik = menit * 60;
+    document.getElementById("homeScreen").classList.add("hidden");
+    document.getElementById("examScreen").classList.remove("hidden");
+    document.getElementById("timerDisplay").classList.remove("hidden");
+    mulaiTimer(); renderSoal();
+  }
+
+  function mulaiTimer() {
+    timerInterval = setInterval(() => {
+      sisaDetik--;
+      const m = Math.floor(sisaDetik / 60), d = sisaDetik % 60;
+      document.getElementById("timerDisplay").innerText = `${String(m).padStart(2,'0')}:${String(d).padStart(2,'0')}`;
+      if (sisaDetik <= 0) { clearInterval(timerInterval); selesaikanUjian(); }
+    }, 1000);
+  }
+
+  function renderSoal() {
+    const s = soalAktif[indexSekarang];
+    document.getElementById("kategoriBadge").innerText = s.kategori;
+    document.getElementById("nomorInfo").innerText = `Soal ${indexSekarang + 1} / ${soalAktif.length}`;
+    document.getElementById("pertanyaanText").innerText = s.pertanyaan;
+    const huruf = ['A', 'B', 'C', 'D', 'E'];
+    document.getElementById("opsiContainer").innerHTML = s.opsi.map((t, i) => 
+      `<div class="opsi-item ${jawabanUser[indexSekarang] === i ? 'selected' : ''}" onclick="pilih(${i})"><b>${huruf[i]}.</b> ${t}</div>`
+    ).join("");
+    document.getElementById("navGrid").innerHTML = soalAktif.map((_, i) => 
+      `<div class="num-box ${(jawabanUser[i] !== undefined ? 'answered ' : '') + (i === indexSekarang ? 'active' : '')}" onclick="indexSekarang=${i};renderSoal();">${i + 1}</div>`
+    ).join("");
+  }
+
+  function pilih(i) { jawabanUser[indexSekarang] = i; renderSoal(); }
+  function gantiSoal(a) { const b = indexSekarang + a; if (b >= 0 && b < soalAktif.length) { indexSekarang = b; renderSoal(); } }
+  function konfirmasiSelesai() { if (confirm("Yakin selesaikan ujian?")) { clearInterval(timerInterval); selesaikanUjian(); } }
+
+  function selesaikanUjian() {
+    document.getElementById("examScreen").classList.add("hidden");
+    document.getElementById("timerDisplay").classList.add("hidden");
+    document.getElementById("resultScreen").classList.remove("hidden");
+    let twk = 0, tiu = 0, tkp = 0, rev = "";
+    const huruf = ['A', 'B', 'C', 'D', 'E'];
+
+    soalAktif.forEach((s, i) => {
+      const j = jawabanUser[i], jH = j !== undefined ? huruf[j] : "-", kBenar = String(s.jawaban_benar).trim().toUpperCase();
+      let poin = 0, info = "";
+      if (s.kategori === "TKP") {
+        const skorArr = String(s.skor_tkp).split(",").map(n => parseInt(n.trim()) || 0);
+        if (j !== undefined && skorArr[j]) { poin = skorArr[j]; tkp += poin; }
+        info = `Skor opsi (A-E): ${s.skor_tkp} | Poin kamu: <b>+${poin}</b>`;
+      } else {
+        if (jH === kBenar) { poin = 5; if (s.kategori === "TWK") twk += 5; if (s.kategori === "TIU") tiu += 5; }
+        info = `Kunci: <b>${kBenar}</b> | Jawabanmu: <b>${jH}</b> (${poin > 0 ? 'Benar +5' : 'Salah 0'})`;
+      }
+      rev += `<div class="card"><span class="badge">${s.kategori} - No. ${i + 1}</span><div class="soal-text">${s.pertanyaan}</div><div style="font-size:13.5px;margin-bottom:8px;">${info}</div><div class="pembahasan-box"><b>Pembahasan:</b><br>${s.pembahasan}</div></div>`;
+    });
+
+    document.getElementById("skorSummary").innerHTML = `• Skor TWK: <b>${twk}</b> (PG: 65)<br>• Skor TIU: <b>${tiu}</b> (PG: 80)<br>• Skor TKP: <b>${tkp}</b> (PG: 166)<hr>• <b>Total Skor: ${twk + tiu + tkp}</b>`;
+    document.getElementById("reviewContainer").innerHTML = rev;
+  }
+</script>
+</body>
+</html>
