@@ -84,21 +84,25 @@
 
   let bankSoal = [], soalAktif = [], jawabanUser = {}, indexSekarang = 0, timerInterval, sisaDetik = 0;
 
-  window.onload = async () => {
-    try {
-      const res = await fetch(API_URL, { method: "GET", redirect: "follow" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      bankSoal = await res.json();
-      if (!bankSoal.length) {
-        document.getElementById("statusInfo").innerText = "Bank soal kosong. Jalankan generator di Google Sheets dulu.";
-      } else {
-        document.getElementById("statusInfo").innerHTML = `Tersedia <b>${bankSoal.length} soal</b> (TWK: ${hitungKat('TWK')}, TIU: ${hitungKat('TIU')}, TKP: ${hitungKat('TKP')}).`;
-        document.getElementById("menuButtons").classList.remove("hidden");
-      }
-    } catch (e) {
-      document.getElementById("statusInfo").innerText = "Error Sistem: " + e.message;
+  window.terimaSoal = function(data) {
+    bankSoal = data;
+    if (!bankSoal.length) {
+      document.getElementById("statusInfo").innerText = "Bank soal kosong. Jalankan generator di Google Sheets dulu.";
+    } else {
+      document.getElementById("statusInfo").innerHTML = `Tersedia <b>${bankSoal.length} soal</b> (TWK: ${hitungKat('TWK')}, TIU: ${hitungKat('TIU')}, TKP: ${hitungKat('TKP')}).`;
+      document.getElementById("menuButtons").classList.remove("hidden");
     }
   };
+
+  window.onload = () => {
+    const script = document.createElement("script");
+    script.src = API_URL + "?callback=terimaSoal";
+    script.onerror = () => {
+      document.getElementById("statusInfo").innerText = "Gagal terhubung ke Google Sheets. Pastikan Versi baru sudah diterapkan.";
+    };
+    document.body.appendChild(script);
+  };
+
 
   function hitungKat(k) { return bankSoal.filter(s => s.kategori === k).length; }
   function acak(arr) { return [...arr].sort(() => Math.random() - 0.5); }
