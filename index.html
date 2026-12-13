@@ -84,7 +84,7 @@
 
   window.onload = async () => {
     try {
-      const res = await fetch(API_URL);
+      const res = await fetch(API_URL, { redirect: "follow" });
       bankSoal = await res.json();
       if (!bankSoal.length) {
         document.getElementById("statusInfo").innerText = "Bank soal kosong. Jalankan generator di Google Sheets dulu.";
@@ -93,9 +93,10 @@
         document.getElementById("menuButtons").classList.remove("hidden");
       }
     } catch (e) {
-      document.getElementById("statusInfo").innerText = "Gagal memuat soal. Pastikan URL /exec benar & akses 'Siapa saja'.";
+      document.getElementById("statusInfo").innerText = "Detail Error: " + e.message;
     }
   };
+
 
   function hitungKat(k) { return bankSoal.filter(s => s.kategori === k).length; }
   function acak(arr) { return [...arr].sort(() => Math.random() - 0.5); }
