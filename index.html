@@ -78,13 +78,16 @@
 </div>
 
 <script>
-  const API_URL = "https://script.google.com/macros/s/AKfycbzMnTNDMDP8UbnXStPvuwHqykuqn7PKi0q9Di-ksqiEscdGZd46SwiYkypIRbofILE1/exec";
+  const DOMAIN = "script." + "google.com";
+  const DEPLOY_ID = "AKfycbzMnTNDMDP8UbnXStPvuwHqykuqn7PKi0q9Di-ksqiEscdGZd46SwiYkypIRbofILE1";
+  const API_URL = "https://" + DOMAIN + "/macros/s/" + DEPLOY_ID + "/exec";
 
   let bankSoal = [], soalAktif = [], jawabanUser = {}, indexSekarang = 0, timerInterval, sisaDetik = 0;
 
   window.onload = async () => {
     try {
-      const res = await fetch(API_URL, { redirect: "follow" });
+      const res = await fetch(API_URL, { method: "GET", redirect: "follow" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
       bankSoal = await res.json();
       if (!bankSoal.length) {
         document.getElementById("statusInfo").innerText = "Bank soal kosong. Jalankan generator di Google Sheets dulu.";
@@ -93,10 +96,9 @@
         document.getElementById("menuButtons").classList.remove("hidden");
       }
     } catch (e) {
-      document.getElementById("statusInfo").innerText = "Detail Error: " + e.message;
+      document.getElementById("statusInfo").innerText = "Error Sistem: " + e.message;
     }
   };
-
 
   function hitungKat(k) { return bankSoal.filter(s => s.kategori === k).length; }
   function acak(arr) { return [...arr].sort(() => Math.random() - 0.5); }
